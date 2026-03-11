@@ -1,0 +1,1724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BiRAGAS Causality Inference Framework — Ayass Bioscience</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+  :root {
+    --bg-primary: #0a0e1a;
+    --bg-secondary: #111827;
+    --bg-card: #1a2035;
+    --accent-blue: #3b82f6;
+    --accent-cyan: #06b6d4;
+    --accent-purple: #8b5cf6;
+    --accent-emerald: #10b981;
+    --accent-amber: #f59e0b;
+    --accent-rose: #f43f5e;
+    --accent-indigo: #6366f1;
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    --border: rgba(255,255,255,0.08);
+    --glow-blue: rgba(59,130,246,0.3);
+    --glow-purple: rgba(139,92,246,0.3);
+    --glow-cyan: rgba(6,182,212,0.3);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', -apple-system, sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* ===== CANVAS BACKGROUND ===== */
+  #bg-canvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* ===== SLIDE CONTAINER ===== */
+  .slides-wrapper {
+    position: relative;
+    width: 100%;
+    height: 100vh;
+    z-index: 1;
+    overflow: hidden;
+  }
+
+  .slide {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 40px 60px;
+    opacity: 0;
+    transform: translateX(80px);
+    transition: all 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: none;
+  }
+
+  .slide.active {
+    opacity: 1;
+    transform: translateX(0);
+    pointer-events: auto;
+  }
+
+  .slide.exit-left {
+    opacity: 0;
+    transform: translateX(-80px);
+  }
+
+  /* ===== NAVIGATION ===== */
+  .nav-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0; right: 0;
+    height: 56px;
+    background: rgba(10,14,26,0.92);
+    backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 30px;
+    z-index: 100;
+  }
+
+  .nav-dots {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+    max-width: 70%;
+  }
+
+  .nav-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.3s;
+    border: none;
+    padding: 0;
+  }
+
+  .nav-dot.active {
+    background: var(--accent-blue);
+    box-shadow: 0 0 8px var(--glow-blue);
+    width: 24px;
+    border-radius: 4px;
+  }
+
+  .nav-dot:hover { background: var(--accent-cyan); }
+
+  .nav-info {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .nav-arrows {
+    display: flex;
+    gap: 8px;
+  }
+
+  .nav-btn {
+    width: 36px; height: 36px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,0.04);
+    color: var(--text-secondary);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    transition: all 0.2s;
+  }
+
+  .nav-btn:hover {
+    background: rgba(255,255,255,0.1);
+    color: var(--text-primary);
+    border-color: var(--accent-blue);
+  }
+
+  /* ===== PROGRESS BAR ===== */
+  .progress-bar {
+    position: fixed;
+    top: 0; left: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent-blue), var(--accent-purple), var(--accent-cyan));
+    transition: width 0.5s ease;
+    z-index: 100;
+  }
+
+  /* ===== PHASE INDICATOR ===== */
+  .phase-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  .phase-badge.phase-0 { background: rgba(99,102,241,0.15); color: #818cf8; border: 1px solid rgba(99,102,241,0.3); }
+  .phase-badge.phase-1 { background: rgba(59,130,246,0.15); color: #60a5fa; border: 1px solid rgba(59,130,246,0.3); }
+  .phase-badge.phase-2 { background: rgba(6,182,212,0.15); color: #22d3ee; border: 1px solid rgba(6,182,212,0.3); }
+  .phase-badge.phase-3 { background: rgba(16,185,129,0.15); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
+  .phase-badge.phase-4 { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3); }
+  .phase-badge.phase-5 { background: rgba(244,63,94,0.15); color: #fb7185; border: 1px solid rgba(244,63,94,0.3); }
+  .phase-badge.phase-6 { background: rgba(139,92,246,0.15); color: #a78bfa; border: 1px solid rgba(139,92,246,0.3); }
+  .phase-badge.phase-7 { background: rgba(236,72,153,0.15); color: #f472b6; border: 1px solid rgba(236,72,153,0.3); }
+
+  /* ===== TYPOGRAPHY ===== */
+  .slide-title {
+    font-size: 42px;
+    font-weight: 800;
+    line-height: 1.1;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, var(--text-primary), var(--text-secondary));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .slide-subtitle {
+    font-size: 18px;
+    color: var(--text-secondary);
+    font-weight: 400;
+    margin-bottom: 32px;
+  }
+
+  .section-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  /* ===== CARDS ===== */
+  .card-grid {
+    display: grid;
+    gap: 16px;
+    width: 100%;
+    max-width: 1200px;
+  }
+
+  .card-grid.cols-2 { grid-template-columns: 1fr 1fr; }
+  .card-grid.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .card-grid.cols-4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+  .card-grid.cols-5 { grid-template-columns: 1fr 1fr 1fr 1fr 1fr; }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent-blue), transparent);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .card:hover::before { opacity: 1; }
+  .card:hover { border-color: rgba(59,130,246,0.3); transform: translateY(-2px); }
+
+  .card-icon {
+    width: 40px; height: 40px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    margin-bottom: 12px;
+  }
+
+  .card h3 {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    color: var(--text-primary);
+  }
+
+  .card p, .card li {
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+
+  .card ul {
+    list-style: none;
+    padding: 0;
+  }
+
+  .card li::before {
+    content: '→ ';
+    color: var(--accent-cyan);
+    font-weight: 600;
+  }
+
+  .card .code-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    background: rgba(59,130,246,0.1);
+    color: var(--accent-blue);
+    padding: 2px 8px;
+    border-radius: 4px;
+    display: inline-block;
+    margin: 2px 0;
+  }
+
+  .card .metric {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent-cyan);
+    display: block;
+    margin: 4px 0;
+  }
+
+  /* ===== FORMULA BLOCKS ===== */
+  .formula-block {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent-purple);
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--accent-cyan);
+    margin: 8px 0;
+    overflow-x: auto;
+  }
+
+  /* ===== CODE BLOCKS ===== */
+  .code-block {
+    background: rgba(0,0,0,0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 18px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: #c9d1d9;
+    overflow-x: auto;
+    margin: 8px 0;
+  }
+
+  .code-block .kw { color: #ff7b72; }
+  .code-block .fn { color: #d2a8ff; }
+  .code-block .str { color: #a5d6ff; }
+  .code-block .num { color: #79c0ff; }
+  .code-block .cm { color: #8b949e; font-style: italic; }
+
+  /* ===== PIPELINE FLOW ===== */
+  .pipeline-flow {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin: 16px 0;
+  }
+
+  .pipeline-step {
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    border: 1px solid var(--border);
+    transition: all 0.3s;
+  }
+
+  .pipeline-arrow {
+    color: var(--text-muted);
+    font-size: 18px;
+  }
+
+  /* ===== LAYER DIAGRAM ===== */
+  .layer-diagram {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    max-width: 700px;
+    margin: 16px auto;
+  }
+
+  .layer-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 20px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    transition: all 0.4s;
+  }
+
+  .layer-row:hover { transform: translateX(8px); }
+
+  .layer-label {
+    font-weight: 700;
+    font-size: 14px;
+    min-width: 120px;
+  }
+
+  .layer-desc {
+    font-size: 12px;
+    color: var(--text-secondary);
+    flex: 1;
+  }
+
+  .layer-arrow-down {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 20px;
+  }
+
+  /* ===== EVIDENCE TABLE ===== */
+  .evidence-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 8px 0;
+  }
+
+  .evidence-table th, .evidence-table td {
+    padding: 8px 14px;
+    text-align: left;
+    font-size: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .evidence-table th {
+    color: var(--text-muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-size: 10px;
+  }
+
+  .evidence-table td { color: var(--text-secondary); }
+
+  .weight-bar {
+    display: inline-block;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--accent-blue);
+    vertical-align: middle;
+    margin-left: 8px;
+  }
+
+  /* ===== STAGGER ANIMATION ===== */
+  .slide.active .stagger { animation: fadeSlideUp 0.5s ease forwards; opacity: 0; }
+  .slide.active .stagger:nth-child(1) { animation-delay: 0.1s; }
+  .slide.active .stagger:nth-child(2) { animation-delay: 0.2s; }
+  .slide.active .stagger:nth-child(3) { animation-delay: 0.3s; }
+  .slide.active .stagger:nth-child(4) { animation-delay: 0.4s; }
+  .slide.active .stagger:nth-child(5) { animation-delay: 0.5s; }
+  .slide.active .stagger:nth-child(6) { animation-delay: 0.6s; }
+  .slide.active .stagger:nth-child(7) { animation-delay: 0.7s; }
+  .slide.active .stagger:nth-child(8) { animation-delay: 0.8s; }
+
+  @keyframes fadeSlideUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ===== GLOW ACCENTS ===== */
+  .glow-orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.15;
+    pointer-events: none;
+  }
+
+  /* ===== STAT PILL ===== */
+  .stat-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    background: rgba(59,130,246,0.1);
+    color: var(--accent-blue);
+    border: 1px solid rgba(59,130,246,0.2);
+  }
+
+  /* ===== TAG ROW ===== */
+  .tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 6px 0;
+  }
+
+  .tag {
+    padding: 3px 10px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .tag-blue { background: rgba(59,130,246,0.12); color: #60a5fa; }
+  .tag-cyan { background: rgba(6,182,212,0.12); color: #22d3ee; }
+  .tag-green { background: rgba(16,185,129,0.12); color: #34d399; }
+  .tag-amber { background: rgba(245,158,11,0.12); color: #fbbf24; }
+  .tag-rose { background: rgba(244,63,94,0.12); color: #fb7185; }
+  .tag-purple { background: rgba(139,92,246,0.12); color: #a78bfa; }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 1000px) {
+    .slide { padding: 30px; }
+    .slide-title { font-size: 30px; }
+    .card-grid.cols-3, .card-grid.cols-4, .card-grid.cols-5 { grid-template-columns: 1fr 1fr; }
+  }
+
+  /* ===== TITLE SLIDE SPECIAL ===== */
+  .title-org {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent-blue);
+    margin-bottom: 24px;
+  }
+
+  .title-main {
+    font-size: 56px;
+    font-weight: 900;
+    line-height: 1.05;
+    margin-bottom: 12px;
+    background: linear-gradient(135deg, #fff, #94a3b8);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .title-sub {
+    font-size: 20px;
+    color: var(--text-secondary);
+    font-weight: 300;
+    margin-bottom: 40px;
+  }
+
+  .title-stats {
+    display: flex;
+    gap: 32px;
+    margin-top: 20px;
+  }
+
+  .title-stat {
+    text-align: center;
+  }
+
+  .title-stat-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 32px;
+    font-weight: 800;
+    color: var(--accent-cyan);
+  }
+
+  .title-stat-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-top: 4px;
+  }
+
+  /* ===== SCROLL CONTENT ===== */
+  .slide-scroll {
+    width: 100%;
+    max-width: 1200px;
+    max-height: calc(100vh - 140px);
+    overflow-y: auto;
+    padding-right: 8px;
+  }
+
+  .slide-scroll::-webkit-scrollbar { width: 4px; }
+  .slide-scroll::-webkit-scrollbar-track { background: transparent; }
+  .slide-scroll::-webkit-scrollbar-thumb { background: var(--text-muted); border-radius: 2px; }
+
+  /* ===== TWO COLUMN ===== */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    width: 100%;
+    max-width: 1200px;
+  }
+
+  .col-full { grid-column: 1 / -1; }
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+<div class="progress-bar" id="progressBar"></div>
+
+<div class="slides-wrapper" id="slidesWrapper">
+
+<!-- ============================================================ -->
+<!-- SLIDE 0: TITLE -->
+<!-- ============================================================ -->
+<div class="slide active" data-index="0">
+  <div class="glow-orb" style="width:400px;height:400px;background:var(--accent-blue);top:-100px;right:-100px;"></div>
+  <div class="glow-orb" style="width:300px;height:300px;background:var(--accent-purple);bottom:-50px;left:-50px;"></div>
+  <div class="stagger title-org">Ayass Bioscience LLC</div>
+  <div class="stagger title-main">BiRAGAS Causality<br>Inference Framework</div>
+  <div class="stagger title-sub">Biological Retrieval-Augmented Generation Assessment System &mdash; v2.0.0</div>
+  <div class="stagger pipeline-flow">
+    <span class="pipeline-step" style="background:rgba(59,130,246,0.15);color:#60a5fa;">Foundation</span>
+    <span class="pipeline-arrow">&rarr;</span>
+    <span class="pipeline-step" style="background:rgba(6,182,212,0.15);color:#22d3ee;">Centrality</span>
+    <span class="pipeline-arrow">&rarr;</span>
+    <span class="pipeline-step" style="background:rgba(16,185,129,0.15);color:#34d399;">Calculus</span>
+    <span class="pipeline-arrow">&rarr;</span>
+    <span class="pipeline-step" style="background:rgba(245,158,11,0.15);color:#fbbf24;">Perturbation</span>
+    <span class="pipeline-arrow">&rarr;</span>
+    <span class="pipeline-step" style="background:rgba(244,63,94,0.15);color:#fb7185;">Pharma</span>
+    <span class="pipeline-arrow">&rarr;</span>
+    <span class="pipeline-step" style="background:rgba(139,92,246,0.15);color:#a78bfa;">Comparative</span>
+    <span class="pipeline-arrow">&rarr;</span>
+    <span class="pipeline-step" style="background:rgba(236,72,153,0.15);color:#f472b6;">Inspection</span>
+  </div>
+  <div class="stagger title-stats">
+    <div class="title-stat"><div class="title-stat-value">7</div><div class="title-stat-label">Phases</div></div>
+    <div class="title-stat"><div class="title-stat-value">23</div><div class="title-stat-label">Modules</div></div>
+    <div class="title-stat"><div class="title-stat-value">6K+</div><div class="title-stat-label">Lines of Code</div></div>
+    <div class="title-stat"><div class="title-stat-value">8.6M</div><div class="title-stat-label">RAG Vectors</div></div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SLIDE 1: ARCHITECTURE OVERVIEW -->
+<!-- ============================================================ -->
+<div class="slide" data-index="1">
+  <div class="slide-scroll">
+    <div class="stagger phase-badge phase-0">Architecture</div>
+    <div class="stagger slide-title">4-Layer Causal DAG Architecture</div>
+    <div class="stagger slide-subtitle">All 23 modules operate on a shared NetworkX DiGraph with a strict layered schema</div>
+
+    <div class="stagger layer-diagram">
+      <div class="layer-row" style="background:rgba(59,130,246,0.08);border-color:rgba(59,130,246,0.2);">
+        <div class="layer-label" style="color:#60a5fa;">Source (SNP)</div>
+        <div class="layer-desc">GWAS variants, eQTL instruments &mdash; genetic anchors for causal inference</div>
+      </div>
+      <div class="layer-arrow-down">&darr;</div>
+      <div class="layer-row" style="background:rgba(6,182,212,0.08);border-color:rgba(6,182,212,0.2);">
+        <div class="layer-label" style="color:#22d3ee;">Regulatory (Gene)</div>
+        <div class="layer-desc">Transcription factors, kinases, receptors &mdash; the therapeutic target space</div>
+      </div>
+      <div class="layer-arrow-down">&darr;</div>
+      <div class="layer-row" style="background:rgba(16,185,129,0.08);border-color:rgba(16,185,129,0.2);">
+        <div class="layer-label" style="color:#34d399;">Program (Pathway)</div>
+        <div class="layer-desc">Biological programs: IFN signaling, NF-kB, complement, apoptosis</div>
+      </div>
+      <div class="layer-arrow-down">&darr;</div>
+      <div class="layer-row" style="background:rgba(245,158,11,0.08);border-color:rgba(245,158,11,0.2);">
+        <div class="layer-label" style="color:#fbbf24;">Trait (Disease)</div>
+        <div class="layer-desc">Disease phenotypes, clinical endpoints &mdash; lupus nephritis, SLEDAI, flares</div>
+      </div>
+    </div>
+
+    <div class="stagger formula-block" style="text-align:center;font-size:13px;">
+      Confidence = 1 &minus; &prod;(1 &minus; w<sub>i</sub>) &nbsp;&nbsp;|&nbsp;&nbsp; Capped at 0.99 &nbsp;&nbsp;|&nbsp;&nbsp; Gate &ge; 0.65
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SLIDE 2: PHASE 1 — DAG BUILDER -->
+<!-- ============================================================ -->
+<div class="slide" data-index="2">
+  <div class="slide-scroll">
+    <div class="stagger phase-badge phase-1">Phase 1 &mdash; Foundation</div>
+    <div class="stagger slide-title">DAGBuilder</div>
+    <div class="stagger slide-subtitle">1,190 lines &mdash; Builds the consensus causal DAG from multi-omic data sources</div>
+
+    <div class="stagger card-grid cols-2">
+      <div class="card">
+        <h3>Core Pipeline</h3>
+        <div class="code-block">
+<span class="cm"># Entry point</span>
+dag_builder = DAGBuilder(config)
+data = DataLoader(config).<span class="fn">load_data</span>()
+consensus, patient_dags, metrics = \
+    dag_builder.<span class="fn">build_consensus_dag</span>(data)
+dag_builder.<span class="fn">save_outputs</span>(consensus, patient_dags)
+        </div>
+        <div class="tag-row">
+          <span class="tag tag-blue">DAGBuilderConfig</span>
+          <span class="tag tag-cyan">DataLoader</span>
+          <span class="tag tag-green">NpEncoder</span>
+        </div>
+      </div>
+      <div class="card">
+        <h3>5 Advanced Constraint Passes</h3>
+        <ul>
+          <li>Genetic Anchors &mdash; SNP&rarr;Gene requires eQTL/GWAS</li>
+          <li>Temporal Arbitration &mdash; time-course ordering</li>
+          <li>Perturbation Asymmetry &mdash; CRISPR directionality</li>
+          <li>Cellular Veto &mdash; cell-type expression filter</li>
+          <li>SIGNOR Validation &mdash; curated pathway DB</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Patient-Level Instantiation</h3>
+        <p>Z-score filtering per patient from expression matrix. Each patient gets their own DAG instance. Consensus aggregation at threshold <span class="code-tag">0.20</span> of patient frequency.</p>
+        <div class="formula-block">patient_dag = consensus edges where |Z<sub>gene</sub>| &gt; z_thresh</div>
+      </div>
+      <div class="card">
+        <h3>Evidence Integration</h3>
+        <table class="evidence-table">
+          <tr><th>Source</th><th>Weight</th></tr>
+          <tr><td>Mendelian Randomization</td><td>0.95 <span class="weight-bar" style="width:95px;"></span></td></tr>
+          <tr><td>GWAS</td><td>0.90 <span class="weight-bar" style="width:90px;"></span></td></tr>
+          <tr><td>SIGNOR</td><td>0.90 <span class="weight-bar" style="width:90px;"></span></td></tr>
+          <tr><td>eQTL</td><td>0.85 <span class="weight-bar" style="width:85px;"></span></td></tr>
+          <tr><td>CRISPR</td><td>0.85 <span class="weight-bar" style="width:85px;"></span></td></tr>
+          <tr><td>Statistical</td><td>0.35 <span class="weight-bar" style="width:35px;"></span></td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SLIDE 3: PHASE 1 — MR VALIDATOR -->
+<!-- ============================================================ -->
+<div class="slide" data-index="3">
+  <div class="slide-scroll">
+    <div class="stagger phase-badge phase-1">Phase 1 &mdash; Foundation</div>
+    <div class="stagger slide-title">MRValidator</div>
+    <div class="stagger slide-subtitle">324 lines &mdash; Mendelian Randomization engine with 5 methods + sensitivity analyses</div>
+
+    <div class="stagger card-grid cols-3">
+      <div class="card">
+        <h3>5 MR Methods</h3>
+        <ul>
+          <li><span class="code-tag">run_ivw()</span> Inverse-Variance Weighted</li>
+          <li><span class="code-tag">run_egger()</span> MR-Egger regression</li>
+          <li><span class="code-tag">run_weighted_median()</span></li>
+          <li><span class="code-tag">run_weighted_mode()</span></li>
+          <li><span class="code-tag">run_mr_presso()</span> Outlier detection</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Sensitivity Suite</h3>
+        <ul>
+          <li><span class="code-tag">run_cochran_q()</span> Heterogeneity</li>
+          <li><span class="code-tag">run_steiger_test()</span> Directionality</li>
+          <li><span class="code-tag">run_leave_one_out()</span> Robustness</li>
+        </ul>
+        <div class="formula-block">F-stat min = 10 | GWAS p &lt; 5e-8</div>
+      </div>
+      <div class="card">
+        <h3>Config Thresholds</h3>
+        <div class="code-block">
+<span class="kw">@dataclass</span>
+<span class="kw">class</span> <span class="fn">MRValidatorConfig</span>:
+  gwas_pval: <span class="num">5e-8</span>
+  f_stat_min: <span class="num">10</span>
+  n_mr_methods: <span class="num">3</span>
+  heterogeneity_pval: <span class="num">0.05</span>
+  egger_intercept_pval: <span class="num">0.05</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stagger" style="margin-top:16px;">
+      <div class="card" style="max-width:1200px;">
+        <h3>DAG Integration</h3>
+        <p><span class="code-tag">validate_dag_edges(dag, eqtl_data, target_node)</span> &mdash; Updates edge attributes with <code>mr_validated</code>, <code>mr_causal_estimate</code>, <code>mr_methods_agree</code>, <code>mr_n_methods_passed</code>, and integrates MR evidence weight into confidence aggregation.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SLIDE 4: PHASE 2 — CENTRALITY -->
+<!-- ============================================================ -->
+<div class="slide" data-index="4">
+  <div class="slide-scroll">
+    <div class="stagger phase-badge phase-2">Phase 2 &mdash; Centrality</div>
+    <div class="stagger slide-title">CentralityCalculator &amp; TargetScorer</div>
+    <div class="stagger slide-subtitle">Network topology analysis and multi-dimensional target scoring</div>
+
+    <div class="stagger two-col">
+      <div class="card">
+        <h3>CentralityCalculator <span class="stat-pill">214 lines</span></h3>
+        <p style="margin-bottom:8px;">5-stage pipeline via <span class="code-tag">run_pipeline(dag)</span></p>
+        <ul>
+          <li>Degree centrality (in/out)</li>
+          <li>Betweenness centrality (normalized)</li>
+          <li>Reverse PageRank (alpha=0.85) &rarr; apex_score</li>
+          <li>Pleiotropic reach (downstream programs)</li>
+          <li>3-Tier classification &amp; arbitration</li>
+        </ul>
+        <div class="formula-block">
+causal_importance = (apex &times; causal_strength)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;+ betweenness + (PPR &times; 10)
+        </div>
+      </div>
+      <div class="card">
+        <h3>3-Tier Gene Classification</h3>
+        <div style="margin:10px 0;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+            <span class="tag tag-rose" style="font-size:13px;padding:6px 14px;">Tier 1</span>
+            <span style="font-size:13px;color:var(--text-secondary);">Master Regulator &mdash; apex &ge; 0.60</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+            <span class="tag tag-amber" style="font-size:13px;padding:6px 14px;">Tier 2</span>
+            <span style="font-size:13px;color:var(--text-secondary);">Secondary Driver &mdash; 0.30 &le; apex &lt; 0.60</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="tag tag-blue" style="font-size:13px;padding:6px 14px;">Tier 3</span>
+            <span style="font-size:13px;color:var(--text-secondary);">Downstream Effector &mdash; apex &lt; 0.30</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stagger card" style="max-width:1200px;margin-top:16px;">
+      <h3>TargetScorer <span class="stat-pill">164 lines</span> &mdash; 5-Dimension Weighted Scoring</h3>
+      <div class="card-grid cols-5" style="margin-top:10px;">
+        <div style="text-align:center;">
+          <div class="metric">0.30</div>
+          <div style="font-size:11px;color:var(--text-muted);">Causal Evidence</div>
+        </div>
+        <div style="text-align:center;">
+          <div class="metric">0.25</div>
+          <div style="font-size:11px;color:var(--text-muted);">Network Importance</div>
+        </div>
+        <div style="text-align:center;">
+          <div class="metric">0.20</div>
+          <div style="font-size:11px;color:var(--text-muted);">Bio Plausibility</div>
+        </div>
+        <div style="text-align:center;">
+          <div class="metric">0.15</div>
+          <div style="font-size:11px;color:var(--text-muted);">Therapeutic Potential</div>
+        </div>
+        <div style="text-align:center;">
+          <div class="metric">0.10</div>
+          <div style="font-size:11px;color:var(--text-muted);">Safety Profile</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SLIDE 5: PHASE 3 — CAUSAL CALCULUS -->
+<!-- ============================================================ -->
+<div class="slide" data-index="5">
+  <div class="slide-scroll">
+    <div class="stagger phase-badge phase-3">Phase 3 &mdash; Causal Calculus</div>
+    <div class="stagger slide-title">Causality, Directionality &amp; Confounding</div>
+    <div class="stagger slide-subtitle">Three modules implementing Pearl's causal framework for DAG validation</div>
+
+    <div class="stagger card-grid cols-3">
+      <div class="card">
+        <h3>CausalityTester <span class="stat-pill">291 lines</span></h3>
+        <p>5-component confidence gating:</p>
+        <div class="code-block" style="font-size:11px;">
+Statistical:  <span class="num">0.30</span>
+RAG:          <span class="num">0.25</span>
+MR:           <span class="num">0.25</span>
+MultiAgent:   <span class="num">0.15</span>
+Plausibility: <span class="num">0.05</span>
+        </div>
+        <p style="margin-top:8px;"><b>5 Hallucination Categories:</b></p>
+        <ul>
+          <li>Spurious edges</li>
+          <li>Confounded inference</li>
+          <li>Directionality errors</li>
+          <li>Pathway completeness gaps</li>
+          <li>Magnitude errors</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>DirectionalityTester <span class="stat-pill">204 lines</span></h3>
+        <p>5 direction-scoring methods:</p>
+        <div class="code-block" style="font-size:11px;">
+layer_ordering:  <span class="num">0.30</span>
+steiger_test:    <span class="num">0.25</span>
+temporal:        <span class="num">0.20</span>
+perturbation:    <span class="num">0.15</span>
+signor:          <span class="num">0.10</span>
+        </div>
+        <p style="margin-top:8px;">Automatic edge flipping with DAG acyclicity preservation. If flipping creates a cycle, the edge is flagged instead.</p>
+      </div>
+      <div class="card">
+        <h3>ConfoundingChecker <span class="stat-pill">199 lines</span></h3>
+        <p>5 confounding analyses per edge:</p>
+        <ul>
+          <li>Backdoor path detection</li>
+          <li>Common parent identification</li>
+          <li>MR-Egger intercept check</li>
+          <li>Collider bias detection</li>
+          <li>Adjustment set computation</li>
+        </ul>
+        <div class="formula-block">confounding_score = weighted sum<br>of 5 confounding signals</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SLIDE 6: PHASE 4 — PERTURBATION -->
+<!-- ============================================================ -->
+<div class="slide" data-index="6">
+  <div class="slide-scroll">
+    <div class="stagger phase-badge phase-4">Phase 4 &mdash; Perturbation Simulation</div>
+    <div class="stagger slide-title">Counterfactual Simulator &amp; Propagation Engine</div>
+    <div class="stagger slide-subtitle">Pearl's do-calculus and effect propagation through the causal DAG</div>
+
+    <div class="stagger two-col">
+      <div class="card">
+        <h3>CounterfactualSimulator <span class="stat-pill">180 lines</span></h3>
+        <p>Implements Pearl's do-calculus via graph surgery:</p>
+        <div class="code-block">
+<span class="cm"># Graph surgery: remove all incoming edges</span>
+<span class="kw">def</span> <span class="fn">_graph_surgery</span>(dag, target):
+    mutilated = dag.copy()
+    incoming = list(mutilated.predecessors(target))
+    <span class="kw">for</span> p <span class="kw">in</span> incoming:
+        mutilated.remove_edge(p, target)
+    <span class="kw">return</span> mutilated
+        </div>
+        <div class="tag-row">
+          <span class="tag tag-blue">simulate_knockout()</span>
+          <span class="tag tag-green">simulate_overexpression()</span>
+          <span class="tag tag-amber">simulate_multi_target()</span>
+          <span class="tag tag-purple">compare_counterfactuals()</span>
+        </div>
+      </div>
+      <div class="card">
+        <h3>DAGPropagationEngine <span class="stat-pill">171 lines</span></h3>
+        <p>Forward/backward effect propagation through topological order:</p>
+        <div class="formula-block">
+effect = weight &times; confidence &times; decay<sup>depth</sup>
+        </div>
+        <div class="code-block">
+<span class="kw">class</span> <span class="fn">PropagationConfig</span>:
+  decay_factor: <span class="num">0.85</span>
+  max_depth:    <span class="num">15</span>
+  aggregate:    <span class="str">"sum"</span>  <span class="cm"># sum|max|mean</span>
+        </div>
+        <div class="tag-row" style="margin-top:8px;">
+          <span class="tag tag-cyan">propagate_forward()</span>
+          <span class="tag tag-rose">propagate_backward()</span>
+          <span class="tag tag-purple">propagate_pathway_specific()</span>
+          <span class="tag tag-amber">compute_total_causal_effect()</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stagger card" style="max-width:1200px;margin-top:16px;">
+      <h3>Perturbation &rarr; DAG Flow</h3>
+      <div class="pipeline-flow">
+        <span class="pipeline-step" style="background:rgba(245,158,11,0.15);color:#fbbf24;">Graph Surgery</span>
+        <span class="pipeline-arrow">&rarr;</span>
+        <span class="pipeline-step" style="background:rgba(16,185,129,0.15);color:#34d399;">Set do(X=0)</span>
+        <span class="pipeline-arrow">&rarr;</span>
+        <span class="pipeline-step" style="background:rgba(6,182,212,0.15);color:#22d3ee;">Topological Sort</span>
+        <span class="pipeline-arrow">&rarr;</span>
+        <span class="pipeline-step" style="background:rgba(139,92,246,0.15);color:#a78bfa;">Propagate Effects</span>
+        <span class="pipeline-arrow">&rarr;</span>
+        <span class="pipeline-step" style="background:rgba(244,63,94,0.15);color:#fb7185;">ACE Scores</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SLIDE 7: PHASE 4 — RESISTANCE & COMPENSATION -->
+<!-- ============================================================ -->
+<div class="slide" data-index="7">
+  <div class="slide-scroll">
+    <div class="stagger phase-badge phase-4">Phase 4 &mdash; Perturbation Simulation</div>
+    <div class="stagger slide-title">Resistance &amp; Compensation Analysis</div>
+    <div class="stagger slide-subtitle">Predicting drug resistance mechanisms and compensatory pathway activation</div>
+
+    <div class="stagger two-col">
+      <div class="card">
+        <h3>ResistanceMechanismIdentifier <span class="stat-pill">239 lines</span></h3>
+        <p>5 resistance mechanism types:</p>
+        <ul>
+          <li><b>Feedback Loops</b> &mdash; downstream&rarr;upstream cycles</li>
+          <li><b>Bypass Pathways</b> &mdash; alternative routes to disease</li>
+          <li><b>Pathway Redundancy</b> &mdash; parallel programs</li>
+          <li><b>Target Variability</b> &mdash; expression heterogeneity</li>
+          <li><b>Compensatory Upregulation</b> &mdash; sibling activation</li>
+        </ul>
+        <div class="formula-block">
+resistance_score = &Sigma;(type_weight &times; mechanism_count)
+        </div>
+      </div>
+      <div class="card">
+        <h3>CompensationPathwayAnalyzer <span class="stat-pill">221 lines</span></h3>
+        <p>4 compensation types with co-target recommendations:</p>
+        <ul>
+          <li><b>Parallel Pathways</b> &mdash; siblings reaching same program</li>
+          <li><b>Upstream Feedback</b> &mdash; downstream re-activation</li>
+          <li><b>Cross-Pathway</b> &mdash; inter-pathway compensation</li>
+          <li><b>Downstream Buffering</b> &mdash; program-level redundancy</li>
+        </ul>
+        <p style="margin-top:8px;">Recommends <b>co-targets</b> to block each compensation route.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SLIDE 8: PHASE 5 — PHARMA -->
+<!-- ============================================================ -->
+<div class="slide" data-index="8">
+  <div class="slide-scroll">
+    <div class="stagger phase-badge phase-5">Phase 5 &mdash; Pharmacological Scoring</div>
+    <div class="stagger slide-title">Druggability, Efficacy, Safety &amp; Combinations</div>
+    <div class="stagger slide-subtitle">Four modules for translational assessment of therapeutic targets</div>
+
+    <div class="stagger card-grid cols-2">
+      <div class="card">
+        <h3>DruggabilityScorer <span class="stat-pill">148 lines</span></h3>
+        <p>Protein family classification with known druggability:</p>
+        <div class="code-block" style="font-size:11px;">
+DRUGGABLE_FAMILIES = {
+  <span class="str">'kinase'</span>: <span class="num">0.9</span>, <span class="str">'gpcr'</span>: <span class="num">0.9</span>,
+  <span class="str">'nuclear_receptor'</span>: <span class="num">0.85</span>,
+  <span class="str">'ion_channel'</span>: <span class="num">0.8</span>,
+  <span class="str">'protease'</span>: <span class="num">0.75</span>,
+  <span class="str">'phosphatase'</span>: <span class="num">0.65</span>,
+  <span class="str">'transcription_factor'</span>: <span class="num">0.3</span>
+}
+        </div>
+        <p>5 dimensions: target_class(0.30), ligands(0.25), genetic_tractability(0.20), expression(0.15), structure(0.10)</p>
+      </div>
+      <div class="card">
+        <h3>EfficacyPredictor <span class="stat-pill">152 lines</span></h3>
+        <p>5-dimension efficacy prediction:</p>
+        <div class="card-grid cols-5" style="gap:4px;margin-top:8px;">
+          <div style="text-align:center;"><span class="metric" style="font-size:16px;">0.30</span><span style="font-size:10px;color:var(--text-muted);">Causal Effect</span></div>
+          <div style="text-align:center;"><span class="metric" style="font-size:16px;">0.25</span><span style="font-size:10px;color:var(--text-muted);">Pathway Cov.</span></div>
+          <div style="text-align:center;"><span class="metric" style="font-size:16px;">0.20</span><span style="font-size:10px;color:var(--text-muted);">Specificity</span></div>
+          <div style="text-align:center;"><span class="metric" style="font-size:16px;">0.15</span><span style="font-size:10px;color:var(--text-muted);">Dose-Resp.</span></div>
+          <div style="text-align:center;"><span class="metric" style="font-size:16px;">0.10</span><span style="font-size:10px;color:var(--text-muted);">Patient Cov.</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>SafetyAssessor <span class="stat-pill">195 lines</span></h3>
+        <p>Critical pathway detection + 5 safety dimensions:</p>
+        <div class="tag-row" style="margin:8px 0;">
+          <span class="tag tag-rose">Cell Cycle</span>
+          <span class="tag tag-rose">DNA Repair</span>
+          <span class="tag tag-rose">Apoptosis</span>
+          <span class="tag tag-rose">Immune Regulation</span>
+          <span class="tag tag-rose">Cardiac Function</span>
+        </div>
+        <div style="margin-top:8px;">
+          <span style="font-size:12px;">Safety Classes:&nbsp;</span>
+          <span class="tag tag-green">Safe &ge;0.75</span>
+          <span class="tag tag-blue">Acceptable &ge;0.60</span>
+          <span class="tag tag-amber">Caution &ge;0.40</span>
+          <span class="tag tag-rose">High Risk &lt;0.40</span>
+        </div>
+      </div>
+      <div class="card">
+        <h3>CombinationAnalyzer <span class="stat-pill">218 lines</span></h3>
+        <p>Multi-target combination scoring:</p>
+        <div class="formula-block" style="font-size:11px;">
+combo_score = synergy(0.30) + coverage(0.25)<br>
+&nbsp;&nbsp;+ safety(0.20) + non_redundancy(0.10)<br>
+&nbsp;&nbsp;+ resistance_blocking(0.15)
+        </div>
+        <p>Pairwise &amp; triple combinations evaluated. Filters by minimum safety threshold.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SLIDE 9: PHASE 5 — TARGET RANKER -->
+<!-- ============================================================ -->
+<div class="slide" data-index="9">
+  <div class="slide-scroll">
+    <div class="stagger phase-badge phase-5">Phase 5 &mdash; Pharmacological Scoring</div>
+    <div class="stagger slide-title">TargetRanker</div>
+    <div class="stagger slide-subtitle">Final 7-dimensional composite ranking of all therapeutic targets</div>
+
+    <div class="stagger card" style="max-width:1000px;">
+      <h3>7 Ranking Dimensions</h3>
+      <div style="display:flex;flex-direction:column;gap:12px;margin-top:16px;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span style="font-family:'JetBrains Mono';font-size:13px;color:#60a5fa;min-width:50px;">0.25</span>
+          <div style="flex:1;height:24px;background:rgba(59,130,246,0.15);border-radius:6px;position:relative;">
+            <div style="height:100%;width:100%;background:linear-gradient(90deg,rgba(59,130,246,0.4),rgba(59,130,246,0.1));border-radius:6px;"></div>
+            <span style="position:absolute;left:12px;top:3px;font-size:12px;font-weight:600;">Causal Evidence</span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span style="font-family:'JetBrains Mono';font-size:13px;color:#22d3ee;min-width:50px;">0.20</span>
+          <div style="flex:1;height:24px;background:rgba(6,182,212,0.15);border-radius:6px;position:relative;">
+            <div style="height:100%;width:80%;background:linear-gradient(90deg,rgba(6,182,212,0.4),rgba(6,182,212,0.1));border-radius:6px;"></div>
+            <span style="position:absolute;left:12px;top:3px;font-size:12px;font-weight:600;">Centrality</span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span style="font-family:'JetBrains Mono';font-size:13px;color:#34d399;min-width:50px;">0.15</span>
+          <div style="flex:1;height:24px;background:rgba(16,185,129,0.15);border-radius:6px;position:relative;">
+            <div style="height:100%;width:60%;background:linear-gradient(90deg,rgba(16,185,129,0.4),rgba(16,185,129,0.1));border-radius:6px;"></div>
+            <span style="position:absolute;left:12px;top:3px;font-size:12px;font-weight:600;">Druggability</span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span style="font-family:'JetBrains Mono';font-size:13px;color:#fbbf24;min-width:50px;">0.15</span>
+          <div style="flex:1;height:24px;background:rgba(245,158,11,0.15);border-radius:6px;position:relative;">
+            <div style="height:100%;width:60%;background:linear-gradient(90deg,rgba(245,158,11,0.4),rgba(245,158,11,0.1));border-radius:6px;"></div>
+            <span style="position:absolute;left:12px;top:3px;font-size:12px;font-weight:600;">Efficacy</span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span style="font-family:'JetBrains Mono';font-size:13px;color:#fb7185;min-width:50px;">0.10</span>
+          <div style="flex:1;height:24px;background:rgba(244,63,94,0.15);border-radius:6px;position:relative;">
+            <div style="height:100%;width:40%;background:linear-gradient(90deg,rgba(244,63,94,0.4),rgba(244,63,94,0.1));border-radius:6px;"></div>
+            <span style="position:absolute;left:12px;top:3px;font-size:12px;font-weight:600;">Safety</span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span style="font-family:'JetBrains Mono';font-size:13px;color:#a78bfa;min-width:50px;">0.10</span>
+          <div style="flex:1;height:24px;background:rgba(139,92,246,0.15);border-radius:6px;position:relative;">
+            <div style="height:100%;width:40%;background:linear-gradient(90deg,rgba(139,92,246,0.4),rgba(139,92,246,0.1));border-radius:6px;"></div>
+            <span style="position:absolute;left:12px;top:3px;font-size:12px;font-weight:600;">Resistance</span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span style="font-family:'JetBrains Mono';font-size:13px;color:#818cf8;min-width:50px;">0.05</span>
+          <div style="flex:1;height:24px;background:rgba(99,102,241,0.15);border-radius:6px;position:relative;">
+            <div style="height:100%;width:20%;background:linear-gradient(90deg,rgba(99,102,241,0.4),rgba(99,102,241,0.1));border-radius:6px;"></div>
+            <span style="position:absolute;left:12px;top:3px;font-size:12px;font-weight:600;">Translatability</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stagger formula-block" style="max-width:1000px;margin-top:16px;text-align:center;font-size:13px;">
+      composite_score = &Sigma;(normalized_dimension<sub>i</sub> &times; weight<sub>i</sub>) &nbsp;&nbsp;|&nbsp;&nbsp; Min-max normalization per dimension
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SLIDE 10: PHASE 6 — COMPARATIVE EVOLUTION -->
+<!-- ============================================================ -->
+<div class="slide" data-index="10">
+  <div class="slide-scroll">
+    <div class="stagger phase-badge phase-6">Phase 6 &mdash; Comparative Evolution</div>
+    <div class="stagger slide-title">Cohort Stratification &amp; DAG Comparison</div>
+    <div class="stagger slide-subtitle">Patient subgroup discovery and cross-DAG structural analysis</div>
+
+    <div class="stagger two-col">
+      <div class="card">
+        <h3>CohortStratifier <span class="stat-pill">172 lines</span></h3>
+        <p>K-medoids clustering on patient DAG topology:</p>
+        <div class="code-block" style="font-size:11px;">
+<span class="cm"># Distance metric</span>
+jaccard = <span class="num">1.0</span> - |edges_A &cap; edges_B| / |edges_A &cup; edges_B|
+
+<span class="cm"># Clustering</span>
+K-medoids on Jaccard distance matrix
+k = <span class="num">3</span> <span class="cm">(configurable)</span>
+        </div>
+        <p style="margin-top:8px;">Subgroup characterization: dominant genes/pathways at &ge;50% frequency within cluster.</p>
+      </div>
+      <div class="card">
+        <h3>DAGComparator <span class="stat-pill">218 lines</span></h3>
+        <p>Pairwise DAG comparison across 3 dimensions:</p>
+        <div class="formula-block" style="font-size:11px;">
+similarity = structural&times;0.4 + causal&times;0.3 + pathway&times;0.3
+        </div>
+        <ul>
+          <li><b>Structural</b> &mdash; Edge Jaccard index</li>
+          <li><b>Causal Drivers</b> &mdash; Top gene overlap (Tier 1/2)</li>
+          <li><b>Pathways</b> &mdash; Active pathway Jaccard</li>
+        </ul>
+        <p style="margin-top:8px;">Methods: <span class="code-tag">compare_pair()</span>, <span class="code-tag">compare_all()</span>, <span class="code-tag">find_unique_edges()</span></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SLIDE 11: PHASE 6 — CONSERVED MOTIFS -->
+<!-- ============================================================ -->
+<div class="slide" data-index="11">
+  <div class="slide-scroll">
+    <div class="stagger phase-badge phase-6">Phase 6 &mdash; Comparative Evolution</div>
+    <div class="stagger slide-title">Conserved Causal Motifs</div>
+    <div class="stagger slide-subtitle">Identifying recurring network patterns across patient subgroups</div>
+
+    <div class="stagger card-grid cols-5">
+      <div class="card" style="text-align:center;">
+        <div style="font-size:28px;margin-bottom:8px;">&#9650;</div>
+        <h3>Feed-Forward Loop</h3>
+        <p>A&rarr;B&rarr;C<br>A&rarr;C</p>
+      </div>
+      <div class="card" style="text-align:center;">
+        <div style="font-size:28px;margin-bottom:8px;">&#10230;</div>
+        <h3>Cascade</h3>
+        <p>A&rarr;B&rarr;C<br>layer hierarchy</p>
+      </div>
+      <div class="card" style="text-align:center;">
+        <div style="font-size:28px;margin-bottom:8px;">&#10039;</div>
+        <h3>Hub-Spoke</h3>
+        <p>Hub&rarr;3+ programs<br>master regulator</p>
+      </div>
+      <div class="card" style="text-align:center;">
+        <div style="font-size:28px;margin-bottom:8px;">&#9670;</div>
+        <h3>Diamond</h3>
+        <p>A&rarr;B,C<br>B,C&rarr;D</p>
+      </div>
+      <div class="card" style="text-align:center;">
+        <div style="font-size:28px;margin-bottom:8px;">&#8891;</div>
+        <h3>Convergent</h3>
+        <p>2+ regulators<br>&rarr; 1 program</p>
+      </div>
+    </div>
+
+    <div class="stagger card" style="max-width:1200px;margin-top:16px;">
+      <h3>Conservation Scoring</h3>
+      <div class="formula-block">
+conservation = count(patients with all motif edges) / total_patients &nbsp;&nbsp;|&nbsp;&nbsp; threshold &ge; 0.50
+      </div>
+      <p style="margin-top:8px;">
+        <span class="code-tag">identify_motifs(patient_dags, consensus_dag)</span> &rarr;
+        Returns all motifs by type, conservation scores, top 20 per type, top 10 overall.
+        Motifs capped at 100 per type (cascades, diamonds) to limit computation.
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SLIDE 12: PHASE 7 — EVIDENCE INSPECTOR -->
+<!-- ============================================================ -->
+<div class="slide" data-index="12">
+  <div class="slide-scroll">
+    <div class="stagger phase-badge phase-7">Phase 7 &mdash; Inspection &amp; LLM Arbitration</div>
+    <div class="stagger slide-title">Evidence Inspector</div>
+    <div class="stagger slide-subtitle">226 lines &mdash; Comprehensive evidence audit across the entire causal DAG</div>
+
+    <div class="stagger card-grid cols-2">
+      <div class="card">
+        <h3>5 Inspection Layers</h3>
+        <ul>
+          <li><b>Completeness</b> &mdash; expected evidence types present?</li>
+          <li><b>Consistency</b> &mdash; do sources agree?</li>
+          <li><b>Quality</b> &mdash; weight-based scoring per edge</li>
+          <li><b>Calibration</b> &mdash; confidence vs computed quality</li>
+          <li><b>Provenance</b> &mdash; source attribution tracking</li>
+        </ul>
+        <div class="formula-block">quality = 1 &minus; &prod;(1 &minus; w<sub>i</sub>)</div>
+      </div>
+      <div class="card">
+        <h3>Expected Evidence by Layer Pair</h3>
+        <table class="evidence-table">
+          <tr><th>Edge Type</th><th>Expected Evidence</th></tr>
+          <tr><td>Source &rarr; Regulatory</td><td><span class="tag tag-blue">GWAS</span> <span class="tag tag-cyan">eQTL</span></td></tr>
+          <tr><td>Regulatory &rarr; Program</td><td><span class="tag tag-green">CRISPR</span> <span class="tag tag-purple">SIGNOR</span> <span class="tag tag-amber">coexpression</span></td></tr>
+          <tr><td>Regulatory &rarr; Trait</td><td><span class="tag tag-blue">MR</span> <span class="tag tag-cyan">GWAS</span></td></tr>
+          <tr><td>Program &rarr; Trait</td><td><span class="tag tag-amber">pathway_enrich</span> <span class="tag tag-rose">statistical</span></td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="stagger card" style="max-width:1200px;margin-top:16px;">
+      <h3>Issue Detection</h3>
+      <div class="tag-row">
+        <span class="tag tag-rose">incomplete_evidence</span>
+        <span class="tag tag-amber">inconsistent_evidence</span>
+        <span class="tag tag-purple">miscalibrated_confidence</span>
+        <span class="tag tag-blue">unsupported_driver</span>
+        <span class="tag tag-cyan">tier_importance_mismatch</span>
+      </div>
+      <p style="margin-top:8px;">Config thresholds: completeness &ge; 0.50, consistency &ge; 0.70, quality &ge; 0.60, confidence tolerance &plusmn; 0.20</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SLIDE 13: PHASE 7 — GAP ANALYZER -->
+<!-- ============================================================ -->
+<div class="slide" data-index="13">
+  <div class="slide-scroll">
+    <div class="stagger phase-badge phase-7">Phase 7 &mdash; Inspection &amp; LLM Arbitration</div>
+    <div class="stagger slide-title">Gap Analyzer</div>
+    <div class="stagger slide-subtitle">261 lines &mdash; Identifies gaps in causal evidence chains and DAG structure</div>
+
+    <div class="stagger card-grid cols-5">
+      <div class="card" style="text-align:center;">
+        <div class="metric">Evidence</div>
+        <p>Edges with &lt;2 evidence types or confidence &lt;0.40</p>
+      </div>
+      <div class="card" style="text-align:center;">
+        <div class="metric">Structural</div>
+        <p>Isolated nodes, sink regulators, disconnected disease</p>
+      </div>
+      <div class="card" style="text-align:center;">
+        <div class="metric">Layer</div>
+        <p>Missing expected layers, no cross-layer edges</p>
+      </div>
+      <div class="card" style="text-align:center;">
+        <div class="metric">Pathway</div>
+        <p>Orphan programs, no path to disease node</p>
+      </div>
+      <div class="card" style="text-align:center;">
+        <div class="metric">Validation</div>
+        <p>Statistical-only evidence without causal support</p>
+      </div>
+    </div>
+
+    <div class="stagger card" style="max-width:1200px;margin-top:16px;">
+      <h3>Prioritization</h3>
+      <p>All gaps sorted by severity: <span class="tag tag-rose">critical (0)</span> <span class="tag tag-amber">warning (1)</span> <span class="tag tag-blue">info (2)</span> &mdash; Top 20 returned as prioritized list.</p>
+      <p style="margin-top:6px;"><span class="code-tag">analyze_gaps(dag, disease_node="Disease_Activity")</span> returns structured report with gap counts by category and severity.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SLIDE 14: PHASE 7 — LLM ARBITRATOR -->
+<!-- ============================================================ -->
+<div class="slide" data-index="14">
+  <div class="slide-scroll">
+    <div class="stagger phase-badge phase-7">Phase 7 &mdash; Inspection &amp; LLM Arbitration</div>
+    <div class="stagger slide-title">LLM Arbitrator</div>
+    <div class="stagger slide-subtitle">297 lines &mdash; AI-powered conflict resolution for ambiguous causal evidence</div>
+
+    <div class="stagger two-col">
+      <div class="card">
+        <h3>Conflict Detection</h3>
+        <p>4 triggers for arbitration:</p>
+        <ul>
+          <li><span class="tag tag-rose">hallucination_flagged</span> &mdash; from causality tester</li>
+          <li><span class="tag tag-amber">confounding_detected</span> &mdash; score &ge; 0.4</li>
+          <li><span class="tag tag-purple">failed_causality_test</span></li>
+          <li><span class="tag tag-blue">ambiguous_directionality</span></li>
+        </ul>
+        <p style="margin-top:8px;">Sorted by severity: critical &rarr; high &rarr; medium &rarr; low. Batch limit: 50 per run.</p>
+      </div>
+      <div class="card">
+        <h3>Resolution Actions</h3>
+        <div style="margin:8px 0;">
+          <div style="margin-bottom:6px;"><span class="tag tag-green">retain_with_note</span> &mdash; Strong evidence overrides flag</div>
+          <div style="margin-bottom:6px;"><span class="tag tag-amber">downweight</span> &mdash; Reduce confidence by 30%</div>
+          <div style="margin-bottom:6px;"><span class="tag tag-rose">flag_for_removal</span> &mdash; Insufficient support</div>
+          <div><span class="tag tag-blue">flag_for_review</span> &mdash; Needs manual review</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stagger card" style="max-width:1200px;margin-top:16px;">
+      <h3>Dual Mode: Rule-Based + LLM</h3>
+      <div class="two-col" style="gap:16px;">
+        <div>
+          <p><b>Rule-Based</b> (default fallback)</p>
+          <p style="font-size:12px;color:var(--text-secondary);">Counts strong evidence (MR, GWAS, CRISPR, SIGNOR). &ge;2 strong sources = retain. 1 strong + conf &ge; 0.5 = downweight. Else = flag for removal.</p>
+        </div>
+        <div>
+          <p><b>LLM-Powered</b> (Claude Sonnet)</p>
+          <p style="font-size:12px;color:var(--text-secondary);">Structured prompt with edge context, evidence, flags. Returns JSON: {action, rationale, confidence}. Falls back to rules on failure.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SLIDE 15: PHASE 7 — RESPONSE FORMATTER -->
+<!-- ============================================================ -->
+<div class="slide" data-index="15">
+  <div class="slide-scroll">
+    <div class="stagger phase-badge phase-7">Phase 7 &mdash; Inspection &amp; LLM Arbitration</div>
+    <div class="stagger slide-title">Response Formatter</div>
+    <div class="stagger slide-subtitle">284 lines &mdash; Structured output generation for all pipeline results</div>
+
+    <div class="stagger card-grid cols-3">
+      <div class="card">
+        <h3>Executive Summary</h3>
+        <p>Top targets with scores, tier distribution, key findings, overall confidence label</p>
+        <div class="tag-row" style="margin-top:8px;">
+          <span class="tag tag-green">Very High &ge;0.85</span>
+          <span class="tag tag-blue">High &ge;0.65</span>
+          <span class="tag tag-amber">Medium &ge;0.40</span>
+          <span class="tag tag-rose">Low &lt;0.40</span>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Target Dossier</h3>
+        <p>Per-gene comprehensive profile:</p>
+        <ul>
+          <li>Classification (tiers, alignment)</li>
+          <li>Centrality metrics (5 scores)</li>
+          <li>Causal evidence (GWAS, ACE)</li>
+          <li>Pharmacology (druggability, safety)</li>
+          <li>Connections (up/downstream)</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Export Formats</h3>
+        <ul>
+          <li><span class="code-tag">format_full_report()</span> &rarr; Dict</li>
+          <li><span class="code-tag">format_executive_summary()</span> &rarr; Text</li>
+          <li><span class="code-tag">format_target_dossier()</span> &rarr; Dict</li>
+          <li><span class="code-tag">export_json()</span> &rarr; JSON file</li>
+          <li><span class="code-tag">export_dag_json()</span> &rarr; node_link format</li>
+        </ul>
+        <p style="margin-top:6px;">Custom NpEncoder handles numpy types, sets.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SLIDE 16: FULL PIPELINE FLOW -->
+<!-- ============================================================ -->
+<div class="slide" data-index="16">
+  <div class="slide-scroll">
+    <div class="stagger phase-badge phase-0">Complete Pipeline</div>
+    <div class="stagger slide-title">End-to-End Pipeline Flow</div>
+    <div class="stagger slide-subtitle">From raw multi-omic data to ranked therapeutic targets</div>
+
+    <div class="stagger" style="max-width:1200px;width:100%;">
+      <div style="display:grid;grid-template-columns:auto 1fr;gap:8px 20px;align-items:start;">
+
+        <div class="phase-badge phase-1" style="margin:0;justify-self:end;">P1</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <span class="pipeline-step" style="background:rgba(59,130,246,0.12);color:#60a5fa;font-size:11px;">DAGBuilder</span>
+          <span style="color:var(--text-muted);">+</span>
+          <span class="pipeline-step" style="background:rgba(59,130,246,0.12);color:#60a5fa;font-size:11px;">MRValidator</span>
+          <span style="font-size:11px;color:var(--text-muted);margin-left:8px;">Multi-omic integration, 5 constraint passes, patient instantiation</span>
+        </div>
+
+        <div class="phase-badge phase-2" style="margin:0;justify-self:end;">P2</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <span class="pipeline-step" style="background:rgba(6,182,212,0.12);color:#22d3ee;font-size:11px;">CentralityCalculator</span>
+          <span style="color:var(--text-muted);">+</span>
+          <span class="pipeline-step" style="background:rgba(6,182,212,0.12);color:#22d3ee;font-size:11px;">TargetScorer</span>
+          <span style="font-size:11px;color:var(--text-muted);margin-left:8px;">PageRank, betweenness, 3-tier classification</span>
+        </div>
+
+        <div class="phase-badge phase-3" style="margin:0;justify-self:end;">P3</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <span class="pipeline-step" style="background:rgba(16,185,129,0.12);color:#34d399;font-size:11px;">CausalityTester</span>
+          <span style="color:var(--text-muted);">+</span>
+          <span class="pipeline-step" style="background:rgba(16,185,129,0.12);color:#34d399;font-size:11px;">DirectionalityTester</span>
+          <span style="color:var(--text-muted);">+</span>
+          <span class="pipeline-step" style="background:rgba(16,185,129,0.12);color:#34d399;font-size:11px;">ConfoundingChecker</span>
+          <span style="font-size:11px;color:var(--text-muted);margin-left:8px;">Pearl's framework, hallucination detection</span>
+        </div>
+
+        <div class="phase-badge phase-4" style="margin:0;justify-self:end;">P4</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <span class="pipeline-step" style="background:rgba(245,158,11,0.12);color:#fbbf24;font-size:11px;">CounterfactualSim</span>
+          <span style="color:var(--text-muted);">+</span>
+          <span class="pipeline-step" style="background:rgba(245,158,11,0.12);color:#fbbf24;font-size:11px;">PropagationEngine</span>
+          <span style="color:var(--text-muted);">+</span>
+          <span class="pipeline-step" style="background:rgba(245,158,11,0.12);color:#fbbf24;font-size:11px;">ResistanceID</span>
+          <span style="color:var(--text-muted);">+</span>
+          <span class="pipeline-step" style="background:rgba(245,158,11,0.12);color:#fbbf24;font-size:11px;">CompensationAnalyzer</span>
+        </div>
+
+        <div class="phase-badge phase-5" style="margin:0;justify-self:end;">P5</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <span class="pipeline-step" style="background:rgba(244,63,94,0.12);color:#fb7185;font-size:11px;">DruggabilityScorer</span>
+          <span style="color:var(--text-muted);">+</span>
+          <span class="pipeline-step" style="background:rgba(244,63,94,0.12);color:#fb7185;font-size:11px;">EfficacyPredictor</span>
+          <span style="color:var(--text-muted);">+</span>
+          <span class="pipeline-step" style="background:rgba(244,63,94,0.12);color:#fb7185;font-size:11px;">SafetyAssessor</span>
+          <span style="color:var(--text-muted);">+</span>
+          <span class="pipeline-step" style="background:rgba(244,63,94,0.12);color:#fb7185;font-size:11px;">CombinationAnalyzer</span>
+          <span style="color:var(--text-muted);">+</span>
+          <span class="pipeline-step" style="background:rgba(244,63,94,0.12);color:#fb7185;font-size:11px;">TargetRanker</span>
+        </div>
+
+        <div class="phase-badge phase-6" style="margin:0;justify-self:end;">P6</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <span class="pipeline-step" style="background:rgba(139,92,246,0.12);color:#a78bfa;font-size:11px;">CohortStratifier</span>
+          <span style="color:var(--text-muted);">+</span>
+          <span class="pipeline-step" style="background:rgba(139,92,246,0.12);color:#a78bfa;font-size:11px;">DAGComparator</span>
+          <span style="color:var(--text-muted);">+</span>
+          <span class="pipeline-step" style="background:rgba(139,92,246,0.12);color:#a78bfa;font-size:11px;">ConservedMotifsID</span>
+        </div>
+
+        <div class="phase-badge phase-7" style="margin:0;justify-self:end;">P7</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <span class="pipeline-step" style="background:rgba(236,72,153,0.12);color:#f472b6;font-size:11px;">EvidenceInspector</span>
+          <span style="color:var(--text-muted);">+</span>
+          <span class="pipeline-step" style="background:rgba(236,72,153,0.12);color:#f472b6;font-size:11px;">GapAnalyzer</span>
+          <span style="color:var(--text-muted);">+</span>
+          <span class="pipeline-step" style="background:rgba(236,72,153,0.12);color:#f472b6;font-size:11px;">LLMArbitrator</span>
+          <span style="color:var(--text-muted);">+</span>
+          <span class="pipeline-step" style="background:rgba(236,72,153,0.12);color:#f472b6;font-size:11px;">ResponseFormatter</span>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SLIDE 17: KEY INNOVATIONS -->
+<!-- ============================================================ -->
+<div class="slide" data-index="17">
+  <div class="slide-scroll">
+    <div class="stagger phase-badge phase-0">Innovations</div>
+    <div class="stagger slide-title">Key Technical Innovations</div>
+    <div class="stagger slide-subtitle">What makes BiRAGAS fundamentally different</div>
+
+    <div class="stagger card-grid cols-3">
+      <div class="card">
+        <div class="card-icon" style="background:rgba(59,130,246,0.15);color:#60a5fa;">&#9672;</div>
+        <h3>RAG-Grounded Causality</h3>
+        <p>8.6M biomedical vectors from curated sources. Every causal claim is grounded against the knowledge base &mdash; not hallucinated.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon" style="background:rgba(6,182,212,0.15);color:#22d3ee;">&#9648;</div>
+        <h3>Patient-Level DAGs</h3>
+        <p>Individual causal graphs per patient via Z-score filtering. Enables precision medicine &mdash; not population-average inference.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon" style="background:rgba(16,185,129,0.15);color:#34d399;">&#9673;</div>
+        <h3>5-Layer Hallucination Guard</h3>
+        <p>Spurious edges, confounded inference, directionality errors, pathway gaps, magnitude errors &mdash; all detected and flagged.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon" style="background:rgba(245,158,11,0.15);color:#fbbf24;">&#8644;</div>
+        <h3>Do-Calculus Simulation</h3>
+        <p>Pearl's graph surgery for counterfactual simulation. Predict what happens when you knock out a gene &mdash; before the experiment.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon" style="background:rgba(244,63,94,0.15);color:#fb7185;">&#9879;</div>
+        <h3>Resistance Prediction</h3>
+        <p>5 mechanisms of drug resistance identified computationally. Combination therapies recommended to block compensation.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon" style="background:rgba(139,92,246,0.15);color:#a78bfa;">&#9733;</div>
+        <h3>LLM Arbitration</h3>
+        <p>Claude-powered conflict resolution for ambiguous evidence. Rule-based fallback ensures robustness. Structured JSON reasoning.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SLIDE 18: CLOSING -->
+<!-- ============================================================ -->
+<div class="slide" data-index="18">
+  <div class="glow-orb" style="width:500px;height:500px;background:var(--accent-purple);top:-150px;left:-150px;"></div>
+  <div class="glow-orb" style="width:400px;height:400px;background:var(--accent-cyan);bottom:-100px;right:-100px;"></div>
+
+  <div class="stagger title-org">Ayass Bioscience LLC</div>
+  <div class="stagger title-main" style="font-size:48px;">From Multi-Omics to<br>Therapeutic Targets</div>
+  <div class="stagger title-sub">BiRAGAS Causality Inference Framework v2.0.0</div>
+
+  <div class="stagger title-stats" style="gap:48px;">
+    <div class="title-stat"><div class="title-stat-value">23</div><div class="title-stat-label">Modules</div></div>
+    <div class="title-stat"><div class="title-stat-value">7</div><div class="title-stat-label">Phases</div></div>
+    <div class="title-stat"><div class="title-stat-value">5</div><div class="title-stat-label">Constraint Passes</div></div>
+    <div class="title-stat"><div class="title-stat-value">5</div><div class="title-stat-label">MR Methods</div></div>
+    <div class="title-stat"><div class="title-stat-value">5</div><div class="title-stat-label">Hallucination Guards</div></div>
+  </div>
+
+  <div class="stagger" style="margin-top:40px;">
+    <div class="pipeline-flow">
+      <span class="pipeline-step" style="background:rgba(59,130,246,0.15);color:#60a5fa;">Build</span>
+      <span class="pipeline-arrow">&rarr;</span>
+      <span class="pipeline-step" style="background:rgba(6,182,212,0.15);color:#22d3ee;">Rank</span>
+      <span class="pipeline-arrow">&rarr;</span>
+      <span class="pipeline-step" style="background:rgba(16,185,129,0.15);color:#34d399;">Validate</span>
+      <span class="pipeline-arrow">&rarr;</span>
+      <span class="pipeline-step" style="background:rgba(245,158,11,0.15);color:#fbbf24;">Simulate</span>
+      <span class="pipeline-arrow">&rarr;</span>
+      <span class="pipeline-step" style="background:rgba(244,63,94,0.15);color:#fb7185;">Score</span>
+      <span class="pipeline-arrow">&rarr;</span>
+      <span class="pipeline-step" style="background:rgba(139,92,246,0.15);color:#a78bfa;">Compare</span>
+      <span class="pipeline-arrow">&rarr;</span>
+      <span class="pipeline-step" style="background:rgba(236,72,153,0.15);color:#f472b6;">Inspect</span>
+    </div>
+  </div>
+</div>
+
+</div><!-- end slides-wrapper -->
+
+<!-- NAVIGATION BAR -->
+<div class="nav-bar">
+  <div class="nav-dots" id="navDots"></div>
+  <div class="nav-info" id="navInfo">1 / 19</div>
+  <div class="nav-arrows">
+    <button class="nav-btn" id="prevBtn">&larr;</button>
+    <button class="nav-btn" id="nextBtn">&rarr;</button>
+  </div>
+</div>
+
+<script>
+// ===== SLIDE NAVIGATION =====
+const slides = document.querySelectorAll('.slide');
+const totalSlides = slides.length;
+let currentSlide = 0;
+
+function goToSlide(index) {
+  if (index < 0 || index >= totalSlides) return;
+
+  slides[currentSlide].classList.remove('active');
+  slides[currentSlide].classList.add('exit-left');
+  setTimeout(() => slides[currentSlide === index ? 0 : currentSlide].classList.remove('exit-left'), 700);
+
+  currentSlide = index;
+  slides[currentSlide].classList.remove('exit-left');
+  slides[currentSlide].classList.add('active');
+
+  updateNav();
+}
+
+function updateNav() {
+  document.querySelectorAll('.nav-dot').forEach((dot, i) => {
+    dot.classList.toggle('active', i === currentSlide);
+  });
+  document.getElementById('navInfo').textContent = `${currentSlide + 1} / ${totalSlides}`;
+  document.getElementById('progressBar').style.width = `${((currentSlide + 1) / totalSlides) * 100}%`;
+}
+
+// Build nav dots
+const dotsContainer = document.getElementById('navDots');
+for (let i = 0; i < totalSlides; i++) {
+  const dot = document.createElement('button');
+  dot.className = 'nav-dot' + (i === 0 ? ' active' : '');
+  dot.onclick = () => goToSlide(i);
+  dotsContainer.appendChild(dot);
+}
+
+document.getElementById('prevBtn').onclick = () => goToSlide(currentSlide - 1);
+document.getElementById('nextBtn').onclick = () => goToSlide(currentSlide + 1);
+
+// Keyboard navigation
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); goToSlide(currentSlide + 1); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); goToSlide(currentSlide - 1); }
+  if (e.key === 'Home') { e.preventDefault(); goToSlide(0); }
+  if (e.key === 'End') { e.preventDefault(); goToSlide(totalSlides - 1); }
+});
+
+// Touch support
+let touchStartX = 0;
+document.addEventListener('touchstart', (e) => { touchStartX = e.touches[0].clientX; });
+document.addEventListener('touchend', (e) => {
+  const diff = touchStartX - e.changedTouches[0].clientX;
+  if (Math.abs(diff) > 50) {
+    diff > 0 ? goToSlide(currentSlide + 1) : goToSlide(currentSlide - 1);
+  }
+});
+
+// ===== ANIMATED BACKGROUND =====
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+class Particle {
+  constructor() { this.reset(); }
+  reset() {
+    this.x = Math.random() * canvas.width;
+    this.y = Math.random() * canvas.height;
+    this.vx = (Math.random() - 0.5) * 0.3;
+    this.vy = (Math.random() - 0.5) * 0.3;
+    this.r = Math.random() * 1.5 + 0.5;
+    this.alpha = Math.random() * 0.3 + 0.05;
+  }
+  update() {
+    this.x += this.vx;
+    this.y += this.vy;
+    if (this.x < 0 || this.x > canvas.width) this.vx *= -1;
+    if (this.y < 0 || this.y > canvas.height) this.vy *= -1;
+  }
+  draw() {
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(100,150,255,${this.alpha})`;
+    ctx.fill();
+  }
+}
+
+const particles = Array.from({length: 60}, () => new Particle());
+
+function drawConnections() {
+  for (let i = 0; i < particles.length; i++) {
+    for (let j = i + 1; j < particles.length; j++) {
+      const dx = particles[i].x - particles[j].x;
+      const dy = particles[i].y - particles[j].y;
+      const dist = Math.sqrt(dx*dx + dy*dy);
+      if (dist < 150) {
+        ctx.beginPath();
+        ctx.moveTo(particles[i].x, particles[i].y);
+        ctx.lineTo(particles[j].x, particles[j].y);
+        ctx.strokeStyle = `rgba(100,150,255,${0.03 * (1 - dist/150)})`;
+        ctx.lineWidth = 0.5;
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+function animate() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  particles.forEach(p => { p.update(); p.draw(); });
+  drawConnections();
+  requestAnimationFrame(animate);
+}
+
+animate();
+updateNav();
+</script>
+</body>
+</html>
